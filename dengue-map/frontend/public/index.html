@@ -27,6 +27,22 @@
     <main class="main-content">
         <!-- PESTAÑA 1: MAPA -->
         <section id="tab-mapa" class="tab-content active">
+            <!-- Barra de Filtros -->
+            <div class="filter-bar">
+                <div class="filter-group">
+                    <label for="filtro-inicio">Fecha inicio:</label>
+                    <input type="date" id="filtro-inicio">
+                </div>
+                <div class="filter-group">
+                    <label for="filtro-fin">Fecha fin:</label>
+                    <input type="date" id="filtro-fin">
+                </div>
+                <div class="filter-actions">
+                    <button type="button" id="btn-filtrar" class="btn-secondary">Filtrar</button>
+                    <button type="button" id="btn-limpiar" class="btn-secondary outline">Limpiar</button>
+                </div>
+            </div>
+
             <div class="map-layout">
                 <!-- Panel Lateral -->
                 <aside class="sidebar">
@@ -59,6 +75,7 @@
 
                 <!-- Contenedor del Mapa Principal -->
                 <div class="map-container">
+                    <div id="filter-badge" class="filter-badge hidden"></div>
                     <div id="main-map"></div>
                     <div class="map-legend">
                         <h4>Leyenda</h4>
@@ -78,6 +95,49 @@
             <div class="form-container">
                 <h2>Formulario "EPI 1 GRUPAL NOMINAL - FEBRILES"</h2>
                 <form id="registro-form">
+
+                    <div class="form-group">
+                        <label for="fecha_consulta">Fecha de Consulta *</label>
+                        <input type="date" id="fecha_consulta" name="fecha_consulta" required>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="distrito">Distrito Operativo</label>
+                            <select id="distrito" name="distrito">
+                                <option value="" disabled selected>Seleccione distrito...</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="unidad_operativa_id">Unidad Operativa</label>
+                            <div class="unidad-group">
+                                <select id="unidad_operativa_id" name="unidad_operativa_id" disabled>
+                                    <option value="" disabled selected>Primero seleccione distrito</option>
+                                </select>
+                                <button type="button" id="btn-add-unidad" class="btn-add" title="Agregar nueva unidad operativa" disabled>＋</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Modal Inline de Nueva Unidad -->
+                    <div id="modal-unidad" class="modal hidden">
+                        <div class="modal-content">
+                            <h3>Nueva Unidad Operativa</h3>
+                            <div class="form-group">
+                                <label for="nuevo_distrito">Distrito Operativo *</label>
+                                <input type="text" id="nuevo_distrito" name="nuevo_distrito" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="nueva_unidad">Nombre de Unidad Operativa *</label>
+                                <input type="text" id="nueva_unidad" name="nueva_unidad" required placeholder="Ej. Centro de Salud X">
+                            </div>
+                            <div id="modal-error" class="modal-error hidden"></div>
+                            <div class="modal-actions">
+                                <button type="button" id="btn-cancel-unidad" class="btn-secondary outline">Cancelar</button>
+                                <button type="button" id="btn-save-unidad" class="btn-secondary">Guardar</button>
+                            </div>
+                        </div>
+                    </div>
 
                     <div class="form-group">
                         <label for="nombre_completo">Apellidos y Nombres *</label>

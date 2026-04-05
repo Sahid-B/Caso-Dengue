@@ -17,22 +17,46 @@ function initMap() {
 
     markersLayer = L.layerGroup().addTo(map);
 
+    // Configurar filtros por defecto (últimos 30 días a hoy)
+    const hoy = new Date();
+    const hace30 = new Date();
+    hace30.setDate(hoy.getDate() - 30);
+
+    document.getElementById('filtro-fin').value = hoy.toISOString().split('T')[0];
+    document.getElementById('filtro-inicio').value = hace30.toISOString().split('T')[0];
+
+    // Listeners de los botones de filtro
+    document.getElementById('btn-filtrar').addEventListener('click', () => cargarDatos());
+    document.getElementById('btn-limpiar').addEventListener('click', limpiarFiltros);
+
     // Cargar datos iniciales
     cargarDatos();
-
-    // Actualizar datos periódicamente (cada 30 segundos)
-    setInterval(cargarDatos, 30000);
 
     // Exportar referencia global para ajuste de tamaño
     window.mainMap = map;
 }
 
+function limpiarFiltros() {
+    document.getElementById('filtro-inicio').value = '';
+    document.getElementById('filtro-fin').value = '';
+    cargarDatos();
+}
+
 // Cargar pacientes y estadísticas desde la API
 async function cargarDatos() {
     try {
+        const fechaInicio = document.getElementById('filtro-inicio').value;
+        const fechaFin = document.getElementById('filtro-fin').value;
+
+        let queryParams = new URLSearchParams();
+        if (fechaInicio) queryParams.append('fecha_inicio', fechaInicio);
+        if (fechaFin) queryParams.append('fecha_fin', fechaFin);
+
+        const queryStr = queryParams.toString() ? `?${queryParams.toString()}` : '';
+
         const [pacientesRes, estadisticasRes] = await Promise.all([
-            fetch('/api/pacientes'),
-            fetch('/api/estadisticas')
+            fetch(`/api/pacientes${queryStr}`),
+            fetch(`/api/estadisticas${queryStr}`)
         ]);
 
         if (!pacientesRes.ok || !estadisticasRes.ok) {
@@ -42,6 +66,7 @@ async function cargarDatos() {
         const pacientes = await pacientesRes.json();
         const estadisticas = await estadisticasRes.json();
 
+        actualizarBadgeFiltros(fechaInicio, fechaFin, estadisticas.total);
         actualizarMapa(pacientes);
         actualizarEstadisticas(estadisticas, pacientes);
 
@@ -49,6 +74,33 @@ async function cargarDatos() {
         console.error('Error al cargar datos:', error);
         // Opcional: mostrar notificación de error al usuario
     }
+}
+
+function actualizarBadgeFiltros(fechaInicio, fechaFin, total) {
+    const badge = document.getElementById('filter-badge');
+
+    if (!fechaInicio && !fechaFin) {
+        badge.classList.add('hidden');
+        return;
+    }
+
+    let texto = '📅 Mostrando casos ';
+    if (fechaInicio && fechaFin) {
+        texto += `del ${formatearFecha(fechaInicio)} al ${formatearFecha(fechaFin)}`;
+    } else if (fechaInicio) {
+        texto += `desde el ${formatearFecha(fechaInicio)}`;
+    } else if (fechaFin) {
+        texto += `hasta el ${formatearFecha(fechaFin)}`;
+    }
+
+    texto += ` — ${total} casos`;
+    badge.textContent = texto;
+    badge.classList.remove('hidden');
+}
+
+function formatearFecha(fechaISO) {
+    const [year, month, day] = fechaISO.split('-');
+    return `${day}/${month}/${year}`;
 }
 
 // Actualizar marcadores en el mapa
@@ -86,8 +138,9 @@ function actualizarMapa(pacientes) {
                 popupAnchor: [0, -12]
             });
 
-            // Formatear fecha
-            const fechaStr = new Date(p.fecha_reporte).toLocaleString('es-EC');
+            // Formatear fechas
+            const fechaConsultaStr = new Date(p.fecha_consulta).toLocaleDateString('es-EC', { timeZone: 'UTC' });
+            const fechaReporteStr = new Date(p.fecha_reporte).toLocaleString('es-EC');
 
             // Crear popup
             const popupContent = `
@@ -97,6 +150,7 @@ function actualizarMapa(pacientes) {
                     </h3>
                     <p style="margin: 2px 0;"><strong>Edad:</strong> ${p.edad !== null ? p.edad : 'No especificada'} | <strong>Sexo:</strong> ${p.sexo || 'No especificado'}</p>
                     <p style="margin: 2px 0;"><strong>Barrio:</strong> ${p.barrio}</p>
+                    <p style="margin: 2px 0;"><strong>Unidad:</strong> ${p.unidad_operativa || 'No especificada'} (${p.distrito_operativo || 'N/A'})</p>
                     <p style="margin: 2px 0;">
                         <strong>CIE-10:</strong> ${p.cie_10}
                         <span style="color: ${isGrave ? '#e53e3e' : '#ed8936'}; font-weight: bold;">
@@ -104,7 +158,7 @@ function actualizarMapa(pacientes) {
                         </span>
                     </p>
                     <p style="margin: 2px 0; font-size: 0.85em; color: #666;">
-                        <strong>Reportado:</strong> ${fechaStr}
+                        <strong>Atención:</strong> ${fechaConsultaStr}
                     </p>
                 </div>
             `;

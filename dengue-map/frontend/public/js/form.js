@@ -1,10 +1,13 @@
 let miniMap;
 let marker;
+let unidadesGlobales = []; // Guardará el array de distritos y unidades
 
 document.addEventListener('DOMContentLoaded', () => {
     initMiniMap();
     setupLocationButton();
     setupFormSubmit();
+    setupUnidadesDropdowns();
+    setupModalUnidad();
 
     // Configurar validación estricta de cédula al escribir
     const cedulaInput = document.getElementById('cedula');
@@ -12,7 +15,155 @@ document.addEventListener('DOMContentLoaded', () => {
         // Solo permitir números
         this.value = this.value.replace(/[^0-9]/g, '');
     });
+
+    // Configurar fecha máxima (hoy) para fecha_consulta
+    const fechaInput = document.getElementById('fecha_consulta');
+    if (fechaInput) {
+        const hoy = new Date().toISOString().split('T')[0];
+        fechaInput.value = hoy;
+        fechaInput.max = hoy;
+    }
 });
+
+async function cargarUnidades() {
+    try {
+        const res = await fetch('/api/unidades');
+        if (res.ok) {
+            unidadesGlobales = await res.json();
+            return true;
+        }
+    } catch (e) {
+        console.error("Error al cargar unidades:", e);
+    }
+    return false;
+}
+
+function setupUnidadesDropdowns() {
+    const distritoSelect = document.getElementById('distrito');
+    const unidadSelect = document.getElementById('unidad_operativa_id');
+    const btnAdd = document.getElementById('btn-add-unidad');
+
+    cargarUnidades().then(ok => {
+        if (!ok) return;
+
+        // Limpiar distritos (mantener el placeholder)
+        distritoSelect.innerHTML = '<option value="" disabled selected>Seleccione distrito...</option>';
+
+        unidadesGlobales.forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item.distrito;
+            opt.textContent = item.distrito;
+            distritoSelect.appendChild(opt);
+        });
+    });
+
+    distritoSelect.addEventListener('change', () => {
+        const distritoActivo = distritoSelect.value;
+        unidadSelect.innerHTML = '<option value="" disabled selected>Seleccione unidad...</option>';
+
+        if (distritoActivo) {
+            unidadSelect.disabled = false;
+            btnAdd.disabled = false;
+
+            const grupo = unidadesGlobales.find(u => u.distrito === distritoActivo);
+            if (grupo && grupo.unidades) {
+                grupo.unidades.forEach(u => {
+                    const opt = document.createElement('option');
+                    opt.value = u.id;
+                    opt.textContent = u.nombre;
+                    unidadSelect.appendChild(opt);
+                });
+            }
+        } else {
+            unidadSelect.disabled = true;
+            btnAdd.disabled = true;
+        }
+    });
+}
+
+function setupModalUnidad() {
+    const modal = document.getElementById('modal-unidad');
+    const btnAdd = document.getElementById('btn-add-unidad');
+    const btnCancel = document.getElementById('btn-cancel-unidad');
+    const btnSave = document.getElementById('btn-save-unidad');
+
+    const inputDistrito = document.getElementById('nuevo_distrito');
+    const inputUnidad = document.getElementById('nueva_unidad');
+    const errBox = document.getElementById('modal-error');
+    const distritoSelect = document.getElementById('distrito');
+
+    btnAdd.addEventListener('click', () => {
+        inputDistrito.value = distritoSelect.value;
+        inputUnidad.value = '';
+        errBox.classList.add('hidden');
+        modal.classList.remove('hidden');
+    });
+
+    btnCancel.addEventListener('click', () => {
+        modal.classList.add('hidden');
+    });
+
+    btnSave.addEventListener('click', async () => {
+        const dist = inputDistrito.value.trim();
+        const uni = inputUnidad.value.trim();
+
+        if (!dist || !uni) {
+            errBox.textContent = 'Ambos campos son obligatorios.';
+            errBox.classList.remove('hidden');
+            return;
+        }
+
+        btnSave.disabled = true;
+        btnSave.textContent = 'Guardando...';
+
+        try {
+            const res = await fetch('/api/unidades', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ distrito_operativo: dist, unidad_operativa: uni })
+            });
+
+            const data = await res.json();
+
+            if (res.ok) {
+                modal.classList.add('hidden');
+
+                // Recargar unidades y seleccionar la nueva
+                await cargarUnidades();
+
+                // Refrescar el select de distritos si es uno nuevo
+                if (!Array.from(distritoSelect.options).some(o => o.value === data.distrito_operativo)) {
+                    const opt = document.createElement('option');
+                    opt.value = data.distrito_operativo;
+                    opt.textContent = data.distrito_operativo;
+                    distritoSelect.appendChild(opt);
+                }
+
+                // Setear el distrito y forzar el evento change
+                distritoSelect.value = data.distrito_operativo;
+                distritoSelect.dispatchEvent(new Event('change'));
+
+                // Seleccionar la unidad recién creada
+                setTimeout(() => {
+                    document.getElementById('unidad_operativa_id').value = data.id;
+                }, 50);
+
+            } else if (res.status === 409) {
+                errBox.textContent = 'Esta unidad ya existe en el distrito.';
+                errBox.classList.remove('hidden');
+            } else {
+                errBox.textContent = data.error || 'Error al guardar.';
+                errBox.classList.remove('hidden');
+            }
+        } catch (e) {
+            errBox.textContent = 'Error de conexión.';
+            errBox.classList.remove('hidden');
+        } finally {
+            btnSave.disabled = false;
+            btnSave.textContent = 'Guardar';
+        }
+    });
+}
 
 function initMiniMap() {
     // Centro aproximado de La Concordia
@@ -126,6 +277,8 @@ function setupFormSubmit() {
         submitBtn.textContent = 'Enviando...';
 
         const formData = {
+            fecha_consulta: document.getElementById('fecha_consulta').value,
+            unidad_operativa_id: document.getElementById('unidad_operativa_id').value ? parseInt(document.getElementById('unidad_operativa_id').value, 10) : null,
             nombre_completo: document.getElementById('nombre_completo').value,
             cedula: cedula || null,
             telefono: document.getElementById('telefono').value || null,
@@ -150,7 +303,26 @@ function setupFormSubmit() {
 
             if (response.ok) {
                 showAlert('¡Paciente registrado exitosamente!', 'success');
+
+                // Guardar unidad seleccionada para mantenerla tras el reset
+                const selectedDistrito = document.getElementById('distrito').value;
+                const selectedUnidad = document.getElementById('unidad_operativa_id').value;
+
                 form.reset();
+
+                // Restaurar fecha de hoy y unidad
+                const fechaInput = document.getElementById('fecha_consulta');
+                if (fechaInput) {
+                    fechaInput.value = new Date().toISOString().split('T')[0];
+                }
+                if (selectedDistrito) {
+                    document.getElementById('distrito').value = selectedDistrito;
+                    document.getElementById('distrito').dispatchEvent(new Event('change'));
+                    setTimeout(() => {
+                        document.getElementById('unidad_operativa_id').value = selectedUnidad;
+                    }, 50);
+                }
+
                 if (marker) {
                     miniMap.removeLayer(marker);
                     marker = null;
