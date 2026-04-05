@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Vigilancia Epidemiológica - La Concordia</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/css/style.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header class="main-header">
+        <div class="header-container">
+            <h1>🦟 Sistema de Vigilancia Epidemiológica - La Concordia</h1>
+            <p class="subtitle">Ministerio de Salud Pública - Ecuador</p>
+        </div>
+    </header>
+
+    <nav class="tabs">
+        <button class="tab-btn active" data-tab="tab-mapa">🗺️ Mapa de Casos</button>
+        <button class="tab-btn" data-tab="tab-registro">📝 Registrar Paciente</button>
+    </nav>
+
+    <main class="main-content">
+        <!-- PESTAÑA 1: MAPA -->
+        <section id="tab-mapa" class="tab-content active">
+            <div class="map-layout">
+                <!-- Panel Lateral -->
+                <aside class="sidebar">
+                    <h2>Estadísticas en Tiempo Real</h2>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <span class="stat-label">Total Casos</span>
+                            <span class="stat-value" id="stat-total">0</span>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">Graves</span>
+                            <span class="stat-value danger" id="stat-graves">0</span>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">Sin Signos</span>
+                            <span class="stat-value warning" id="stat-normales">0</span>
+                        </div>
+                    </div>
+                    <div class="stat-box full-width">
+                        <span class="stat-label">Último Reporte</span>
+                        <span class="stat-value small" id="stat-ultimo">-</span>
+                    </div>
+
+                    <h3>Casos por Barrio</h3>
+                    <div class="barrios-list" id="barrios-container">
+                        <!-- Generado por JS -->
+                        <p class="loading-text">Cargando datos...</p>
+                    </div>
+                </aside>
+
+                <!-- Contenedor del Mapa Principal -->
+                <div class="map-container">
+                    <div id="main-map"></div>
+                    <div class="map-legend">
+                        <h4>Leyenda</h4>
+                        <div class="legend-item">
+                            <span class="legend-color grave"></span> Dengue grave (A971/A972)
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color normal"></span> Dengue sin alarma (A970)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PESTAÑA 2: REGISTRO -->
+        <section id="tab-registro" class="tab-content">
+            <div class="form-container">
+                <h2>Formulario "EPI 1 GRUPAL NOMINAL - FEBRILES"</h2>
+                <form id="registro-form">
+
+                    <div class="form-group">
+                        <label for="nombre_completo">Apellidos y Nombres *</label>
+                        <input type="text" id="nombre_completo" name="nombre_completo" required placeholder="Ej. Pérez Sánchez Juan Carlos">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="cedula">Cédula de Identidad</label>
+                            <input type="text" id="cedula" name="cedula" maxlength="10" pattern="\d{10}" placeholder="10 dígitos numéricos" title="Debe contener exactamente 10 dígitos">
+                        </div>
+                        <div class="form-group">
+                            <label for="telefono">Teléfono</label>
+                            <input type="tel" id="telefono" name="telefono" placeholder="Ej. 0991234567">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edad">Edad *</label>
+                            <input type="number" id="edad" name="edad" required min="0" max="120">
+                        </div>
+                        <div class="form-group">
+                            <label for="sexo">Sexo</label>
+                            <select id="sexo" name="sexo">
+                                <option value="Masculino">Masculino</option>
+                                <option value="Femenino">Femenino</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cie_10">Diagnóstico CIE-10 *</label>
+                        <select id="cie_10" name="cie_10" required>
+                            <option value="" disabled selected>Seleccione diagnóstico</option>
+                            <option value="A970">A970 - Dengue sin signos de alarma</option>
+                            <option value="A971">A971 - Dengue con signos de alarma</option>
+                            <option value="A972">A972 - Dengue grave</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="direccion_barrio">Dirección / Barrio *</label>
+                        <input type="text" id="direccion_barrio" name="direccion_barrio" required list="barrios-list" placeholder="Ej. San Pablo, Calle X">
+                        <datalist id="barrios-list">
+                            <option value="San Pablo">
+                            <option value="Santa Rosa">
+                            <option value="5 de Agosto">
+                            <option value="Urdesa">
+                            <option value="San Rafael">
+                            <option value="10 de Agosto">
+                            <option value="San Carlos">
+                            <option value="Las Delicias">
+                            <option value="La Unión">
+                            <option value="El Esfuerzo">
+                            <option value="Nuevo Israel">
+                            <option value="Monterrey">
+                            <option value="Los Pinos">
+                            <option value="Villanueva">
+                            <option value="La Independencia">
+                        </datalist>
+                    </div>
+
+                    <div class="form-group location-group">
+                        <label>Ubicación Geográfica (Coordenadas) *</label>
+                        <p class="help-text">Utilice el botón para obtener su ubicación actual o haga clic en el mini-mapa.</p>
+
+                        <div class="location-controls">
+                            <button type="button" id="btn-location" class="btn-secondary">📍 Usar mi ubicación actual</button>
+                            <div class="coord-inputs">
+                                <input type="number" id="latitud" name="latitud" step="any" required placeholder="Latitud" readonly>
+                                <input type="number" id="longitud" name="longitud" step="any" required placeholder="Longitud" readonly>
+                            </div>
+                        </div>
+
+                        <div id="mini-map" class="mini-map"></div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" id="btn-submit" class="btn-primary">REGISTRAR PACIENTE</button>
+                    </div>
+
+                    <div id="form-alert" class="alert hidden"></div>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="/js/map.js"></script>
+    <script src="/js/form.js"></script>
+    <script>
+        // Simple Tab Logic
+        document.querySelectorAll('.tab-btn').forEach(button => {
+            button.addEventListener('click', () => {
+                // Remove active class from all
+                document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+                // Add active class to clicked
+                button.classList.add('active');
+                const tabId = button.getAttribute('data-tab');
+                document.getElementById(tabId).classList.add('active');
+
+                // Fix map size issues when tab changes
+                if(tabId === 'tab-mapa' && window.mainMap) {
+                    setTimeout(() => window.mainMap.invalidateSize(), 100);
+                } else if(tabId === 'tab-registro' && window.miniMap) {
+                    setTimeout(() => window.miniMap.invalidateSize(), 100);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
